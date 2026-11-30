@@ -20,7 +20,7 @@
   window.onYouTubeIframeAPIReady = function () {
     player = new YT.Player('p', {
       width: '100%', height: '100%', videoId: current,
-      playerVars: { autoplay: 1, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ar', origin: location.origin },
+      playerVars: { autoplay: 1, mute: new URLSearchParams(location.search).get('mute') === '1' ? 1 : 0, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ar', origin: location.origin },
       events: {
         onReady: function () { ready = true; tell({ type: 'ready' }); player.playVideo(); },
         onStateChange: report,
