@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>Video player</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{display:block;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+// Shows YouTube's official embedded player for one video, and lets the page that frames it control it.
+// It stores nothing and draws nothing over the player.
+(function () {
+  var ID = /^[\w-]{11}$/, player = null, ready = false;
+  var current = new URLSearchParams(location.search).get('v') || '';
+  function tell(m) { m.brh = 1; if (parent !== window) parent.postMessage(m, '*'); }
+  if (!ID.test(current)) return;
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('p', {
+      width: '100%', height: '100%', videoId: current,
+      playerVars: { autoplay: 1, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ar', origin: location.origin },
+      events: {
+        onReady: function () { ready = true; tell({ type: 'ready' }); player.playVideo(); },
+        onStateChange: report,
+        onError: function (e) { tell({ type: 'error', code: e.data, id: current }); }
+      }
+    });
+  };
+  function report() {
+    if (!ready) return;
+    var data = player.getVideoData && player.getVideoData();
+    tell({ type: 'state', id: (data && data.video_id) || current, state: player.getPlayerState(), t: player.getCurrentTime() || 0, d: player.getDuration() || 0 });
+  }
+  setInterval(report, 500);
+  addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.source !== parent || !m || m.brh !== 1 || !ready) return;
+    if (m.cmd === 'play') player.playVideo();
+    else if (m.cmd === 'pause') player.pauseVideo();
+    else if (m.cmd === 'toggle') { var s = player.getPlayerState(); if (s === 1 || s === 3) player.pauseVideo(); else player.playVideo(); }
+    else if (m.cmd === 'seek' && isFinite(m.by)) player.seekTo(Math.max(0, player.getCurrentTime() + Number(m.by)), true);
+    else if (m.cmd === 'load' && ID.test(m.id)) { current = m.id; player.loadVideoById(current); }
+  });
+  // a key press that lands on this page is handed back to the framing page
+  addEventListener('keydown', function (e) { e.preventDefault(); tell({ type: 'key', key: e.key, keyCode: e.keyCode }); });
+  var s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = function () { tell({ type: 'error', code: 'api', id: current }); };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
